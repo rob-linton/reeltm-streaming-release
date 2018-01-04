@@ -31,14 +31,14 @@ local value = reeltm_test_machine()
 ------------------------------------------------------------------------------------------------------------------------
 -- send a 64 value
 local tick = reeltm_start_test("STARTING INT64 TEST")
-for i=1, 10000000 do
-    local value = reeltm_send_numeric_64(12, 1, "127.0.0.1", "20000", 48)
-    local value = reeltm_send_numeric_64(12, 2, "127.0.0.1", "20000", 48)
-    local value = reeltm_send_string("ABCDEFG", 3, "127.0.0.1", "20000", 48)
-    local value = reeltm_send_numeric_64(12, 4, "127.0.0.1", "20000", 48)
-    local value = reeltm_send_numeric_64(12, 5, "127.0.0.1", "20000", 48)
-    local value = reeltm_send_numeric_64(12, 6, "127.0.0.1", "20000", 48)
-    local value = reeltm_send_numeric_64(12, 7, "127.0.0.1", "20000", 48)
+for i=1, 1000000 do
+    local value = reeltm_send_string("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", 1, "127.0.0.1", "20000", 24)
+    local value = reeltm_send_string("BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB", 2, "127.0.0.1", "20000", 24)
+    local value = reeltm_send_string("CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC", 3, "127.0.0.1", "20000", 24)
+    local value = reeltm_send_string("DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD", 4, "127.0.0.1", "20000", 24)
+    local value = reeltm_send_string("EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE", 5, "127.0.0.1", "20000", 24)
+    local value = reeltm_send_string("FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF", 6, "127.0.0.1", "20000", 24)
+    local value = reeltm_send_numeric_64(12, 7, "127.0.0.1", "20000", 24)
 end
 local value = reeltm_show_test("FINISHED IN", tick, "ms")
 

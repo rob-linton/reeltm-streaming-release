@@ -18,26 +18,28 @@ namespace reeltm_level1 {
 	const unsigned short int PACKET_TYPE_STRING = 4;
 	const unsigned short int PACKET_TYPE_BINARY = 5;
 
-	#define PACKET_SIZE 512
+	#define PACKET_SIZE 1472
 	#define PACKET_CACHE_NUM 9
+	#define TABLE_SIZE 65535
 
 	#define FD_ACTIVE_MIME_TYPE		    1
 	#define FD_INACTIVE_MIME_TYPE		0
 
 	struct t_packet_data {
-		uint32_t pos;
-		uint16_t data_type;
+		uint16_t pos;
 		uint16_t data_tag;
+		uint8_t data_type;
 	};
 
 	struct t_index {
-		uint8_t pos;
-		uint8_t tag_and_type;
+		uint16_t pos;
+		uint16_t data_tag;
+		uint8_t data_type;
 	};
 
 	struct t_packet_index_pointer {
-		uint8_t offset;
-		uint8_t count;
+		uint16_t offset;
+		uint16_t count;
 	};
 }
 #endif //REELTM_AGENT_LEVEL1_INCLUDE_H

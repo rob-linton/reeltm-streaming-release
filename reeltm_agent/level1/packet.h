@@ -18,7 +18,7 @@ namespace reeltm_level1 {
 		virtual ~packet();
 
 		void update_active_packet_to_inactive(std::string packet_name);
-		std::string get_active_packet(bool lock);
+		std::string get_active_packet(bool lock, long force_ms);
 		void unlock_meta_table();
 
 		void attach_active_packet(std::string packet_name);

@@ -25,7 +25,7 @@ namespace reeltm_level1 {
 		delete co_misc;
 	};
 	// ----------------------------------------------------------------------------------------------------
-	std::string packet::get_active_packet(bool lock)
+	std::string packet::get_active_packet(bool lock, long force_ms)
 	{
 		try {
 			co_meta_table->attach_table("reeltm_meta", reeltm_simple::STANDARD);
@@ -54,7 +54,7 @@ namespace reeltm_level1 {
 		// now loop through and find an active memory packet
 		long rec_count = co_meta_table->get_max_records() - co_meta_table->get_free_records() - 1; // -1 for lock record
 
-		long oldest_recno;
+		long oldest_recno = 0;
 		long oldest_ms = 999999999999999999;
 		std::string oldest_name;
 
@@ -118,7 +118,15 @@ namespace reeltm_level1 {
 		}
 
 		// now update the oldest record
-		co_meta_table->update_record(oldest_recno, ms, &name, sizeof(name));
+		if (force_ms == 0) {
+			co_meta_table->update_record(oldest_recno, ms, &name, sizeof(name));
+		}
+		else
+		{
+			co_meta_table->update_record(oldest_recno, force_ms, &name, sizeof(name));
+		}
+
+		// and update the mimetype
 		co_meta_table->update_record_mimetype(oldest_recno, FD_ACTIVE_MIME_TYPE);
 
 		// and commit it
@@ -247,6 +255,8 @@ namespace reeltm_level1 {
 	// ----------------------------------------------------------------------------------------------------
 	void packet::add_index_to_packet(std::string packet_name)
 	{
+		//reeltm_core::misc::show_test_static("ADDING INDEX TO", 0, packet_name.c_str());
+
 		attach_active_packet(packet_name);
 
 		// now construct the index to add to the bottom of the packet
@@ -254,31 +264,53 @@ namespace reeltm_level1 {
 		// the first byte is the offset of the piece of data
 		// the second byte contains the tag and the data type
 
-
-
 		// get the number of records in the table
-		uint8_t rec_count = co_table->get_max_records() - co_table->get_free_records();
+		uint16_t rec_count = co_table->get_max_records() - co_table->get_free_records();
 
 
-		uint8_t rec_count_net = rec_count;
+		// get the number of valid records in the list up front
+		uint16_t valid_rec_count = 0;
+		for (int i = 0; i < rec_count;i++) {
+			reeltm_simple::list::t_list *p_rec = (reeltm_simple::list::t_list *)co_table->findrec(i+1);
+
+			unsigned short int mime_type = p_rec->mime_type;
+			if (mime_type != FD_ACTIVE_MIME_TYPE)
+			{
+				// ignore this record type
+				continue;
+			}
+			else
+			{
+				valid_rec_count++;
+			}
+		}
+
+		uint16_t valid_rec_count_net = valid_rec_count;
 		if (reeltm_core::misc::requires_endian_conversion()) {
-			rec_count_net = boost::endian::endian_reverse(rec_count);
+			valid_rec_count_net = boost::endian::endian_reverse(valid_rec_count);
 		}
 
 		// create an array of this size
-		t_index index[rec_count];
+		t_index index[valid_rec_count];
 
 		// now loop through the table and populate the index
-		for (int i = 0; i < rec_count;i++)
+		for (int i = 0; i < valid_rec_count;i++)
 		{
 			t_index index_entry;
 
 			reeltm_simple::list::t_list *p_rec = (reeltm_simple::list::t_list *)co_table->findrec(i+1);
 
+			unsigned short int mime_type = p_rec->mime_type;
+			if (mime_type != FD_ACTIVE_MIME_TYPE)
+			{
+				// ignore this record type
+				continue;
+			}
+
 			t_packet_data *p_packet_data = (t_packet_data *) p_rec->name;
 
-			uint8_t pos = p_packet_data->pos;
-			uint8_t pos_net = pos;
+			uint16_t pos = p_packet_data->pos;
+			uint16_t pos_net = pos;
 			if (reeltm_core::misc::requires_endian_conversion()) {
 				pos_net = boost::endian::endian_reverse(pos);
 			}
@@ -287,35 +319,43 @@ namespace reeltm_level1 {
 			//co_misc->show_test("  OFFSET", p_packet_data->pos, "offset");
 
 
-			uint8_t tag = p_packet_data->data_tag;
+			uint16_t tag = p_packet_data->data_tag;
 			uint8_t type = p_packet_data->data_type;
 
-			std::string s_tag = std::to_string(tag);
-			std::string s_type = std::to_string(type);
-
-			// now join them together
-			std::string s_tag_and_type = s_tag + s_type;
-
-			// now convert that to a uint
-			uint8_t tag_and_type = atoi(s_tag_and_type.c_str());
-
-			uint8_t tag_and_type_net = tag_and_type;
+			uint16_t tag_net = tag;
 			if (reeltm_core::misc::requires_endian_conversion()) {
-				tag_and_type_net = boost::endian::endian_reverse(tag_and_type);
+				tag_net = boost::endian::endian_reverse(tag);
 			}
 
-			index_entry.tag_and_type = tag_and_type_net;
+			uint8_t type_net = type;
+			if (reeltm_core::misc::requires_endian_conversion()) {
+				type_net = boost::endian::endian_reverse(type);
+			}
+
+
+			index_entry.data_tag = tag_net;
+			index_entry.data_type = type_net;
 
 			// now add it to the index
 			index[i] = index_entry;
 		}
 
-		// so now we should have a index to add to the end of the packet
-		uint16_t offset = co_storage->get_storage_section(sizeof(index));
+		long tt = 1;
 
-		uint8_t offset_net = offset;
+		// so now we should have a index to add to the end of the packet
+		long offset = co_storage->get_storage_section(sizeof(index));
+
+		// remove the storage header as we won't be sending that
+		long adjusted_offset = offset - sizeof(reeltm_simple::storage::t_storage_header);
+
+		//reeltm_core::misc::show_test_static("ADDING INDEX OFFSET", adjusted_offset, "OFFSET");
+		//reeltm_core::misc::show_test_static("INDEX SIZE", sizeof(index), "bytes");
+
+		int16_t uint16_offset = adjusted_offset;
+
+		uint16_t offset_net = uint16_offset;
 		if (reeltm_core::misc::requires_endian_conversion()) {
-			offset_net = boost::endian::endian_reverse(offset);
+			offset_net = boost::endian::endian_reverse(uint16_offset);
 		}
 
 		void *p_rec = co_storage->findrec(offset);
@@ -329,10 +369,10 @@ namespace reeltm_level1 {
 		t_packet_index_pointer packet_index_pointer;
 
 		packet_index_pointer.offset = offset_net;
-		packet_index_pointer.count = rec_count;
+		packet_index_pointer.count = valid_rec_count_net;
 
 		//co_misc->show_test("  OFFSET", offset, "offset");
-		//co_misc->show_test("  PACKET INDEX SIZE", rec_count, "records");
+		co_misc->show_test("SENDING PACKET", rec_count, "records");
 
 		memcpy(p_start_index, &packet_index_pointer, sizeof(packet_index_pointer));
 
@@ -364,7 +404,7 @@ namespace reeltm_level1 {
 		void *p_start = co_table->get_table_start();
 
 		int record_size = co_table->get_record_size(sizeof(t_packet_data), true);
-		co_table->create_table(p_start, record_size, PACKET_SIZE, PACKET_SIZE);
+		co_table->create_table(p_start, record_size, TABLE_SIZE, TABLE_SIZE);
 
 
 	}
@@ -389,7 +429,7 @@ namespace reeltm_level1 {
 
 			// try to create the table
 			//std::cout << "sizeof(t_packet_data) -> " << sizeof(t_packet_data) << std::endl;
-			co_table->create_table(packet_name_table.c_str(), PACKET_SIZE, sizeof(t_packet_data), reeltm_simple::STANDARD, true, PACKET_SIZE);
+			co_table->create_table(packet_name_table.c_str(), TABLE_SIZE, sizeof(t_packet_data), reeltm_simple::STANDARD, true, TABLE_SIZE);
 
 			// attach the storage (will create it if it doesn't already exist)
 			co_storage->attach_storage((char *)packet_name_storage.c_str(), storage_size);
@@ -405,9 +445,11 @@ namespace reeltm_level1 {
 	void packet::add_data(void *data, int data_length, int type, int tag, std::string host, std::string port, int depth, int frame_rate)
 	{
 		// get the packet name and lock it
-		std::string packet_name = get_active_packet(true);
+		std::string packet_name = get_active_packet(true, 0);
 
 		//std::cout << "Using active packet " << packet_name << std::endl;
+
+		//reeltm_core::misc::show_test_static("ADDING DATA TO", 0, packet_name.c_str());
 
 		// now attach to the active packet
 		attach_active_packet(packet_name);
@@ -423,43 +465,90 @@ namespace reeltm_level1 {
 		// get the space left in the pool
 		int used_space = co_storage->get_used_space();
 		int total_space = co_storage->get_total_space();
+
+		//reeltm_core::misc::show_test_static("USED SPACE", used_space, "BYTES");
+		//reeltm_core::misc::show_test_static("TOTAL SPACE", total_space, "BYTES");
+
 		long free_space =  total_space - used_space;
+		//reeltm_core::misc::show_test_static("FREE SPACE", free_space, "BYTES");
+
+		//
+		// get the index size
+		//
+		// get the number of valid records in the list up front
+		uint16_t rec_count = co_table->get_max_records() - co_table->get_free_records();
+		uint16_t valid_rec_count = 0;
+		for (int i = 0; i < rec_count;i++) {
+			reeltm_simple::list::t_list *p_rec = (reeltm_simple::list::t_list *)co_table->findrec(i+1);
+
+			unsigned short int mime_type = p_rec->mime_type;
+			if (mime_type != FD_ACTIVE_MIME_TYPE)
+			{
+				// ignore this record type
+				continue;
+			}
+			else
+			{
+				valid_rec_count++;
+			}
+		}
+
 
 		// get the index size (num records x 2bytes)
-		long index_size_required = (co_table->get_max_records() - co_table->get_free_records() + 1) * sizeof(t_index);
+		long index_size_required = (valid_rec_count + 1) * sizeof(t_index);
 
 		long total_size_required = data_length + index_size_required;
 
-		// have we got enough space? and has less than 20ms elapsed
-		if (total_size_required <= free_space && ms_elapsed < ms_interval)
+		//reeltm_core::misc::show_test_static("INDEX SIZE", index_size_required, "BYTES");
+		//reeltm_core::misc::show_test_static("DATA SIZE", data_length, "BYTES");
+		//reeltm_core::misc::show_test_static("TOTAL SIZE", total_size_required, "BYTES");
+
+		// does this tag already exist in this frame?
+		// find this record
+		std::vector<long> recnos;
+
+		co_table->findrec(tag, recnos);
+
+		bool tag_exists = false;
+		if (recnos.size() != 0 )
 		{
-
+			tag_exists = true;
+			//reeltm_core::misc::show_test_static("EXISTS...DISCARDING DATA");
 
 			//
-			// we have enough space left and we are within the 48 frames per second buffer
-			// (20 ms)
-			//
+			// this packet already
+			// now unlock the packet
+			//unlock_meta_table();
 
-			// does this tag already exist in this frame?
-			// find this record
-			std::vector<long> recnos;
+			//return;
+		}
 
-			co_table->findrec(tag, recnos);
+		//
+		// check the conditions to send the packet
+		//
 
+		/*
+		reeltm_core::misc::show_test_static("");
+		reeltm_core::misc::show_test_static("TOTAL SIZE REQUIRE", total_size_required, "bytes");
+		reeltm_core::misc::show_test_static("FREE SPACE", free_space, "bytes");
+		reeltm_core::misc::show_test_static("TIME ELAPSED", ms_elapsed, "ms");
+		reeltm_core::misc::show_test_static("INTERVAL", ms_interval, "ms");
+		if (tag_exists)
+			reeltm_core::misc::show_test_static("TAG EXISTS", 0, "TRUE");
+		else
+			reeltm_core::misc::show_test_static("TAG EXISTS", 0, "FALSE");
+		reeltm_core::misc::show_test_static("");
+		*/
 
-			if (recnos.size() != 0 )
-			{
-				//reeltm_core::misc::show_test_static("EXISTS...DISCARDING DATA");
+		if (total_size_required <= free_space && ms_elapsed < ms_interval && !tag_exists)
+		{
+			//reeltm_core::misc::show_test_static("ADDING DATA", tag, "TAG");
 
-				//
-				// this packet already
-				// now unlock the packet
-				unlock_meta_table();
-
-				return;
-			}
-
-			reeltm_core::misc::show_test_static("ADDING DATA", tag, "TAG");
+			// 1. There IS enough space
+			// 2. 20ms has NOT yet elapsed
+			// 3. The tag does NOT already exist
+			// 4. So...
+			// 5.   Add the data
 
 			// we have enough space, so allocate some
 			long offset = co_storage->get_storage_section(data_length);
@@ -473,12 +562,18 @@ namespace reeltm_level1 {
 			// create a table record
 			t_packet_data packet_data;
 
-			packet_data.pos = offset;
+			// modify the offset as we wont be sending the storage header
+			long new_offset = offset - sizeof(reeltm_simple::storage::t_storage_header);
+
+			//reeltm_core::misc::show_test_static("ADDING DATA OFFSET", new_offset, "OFFSET");
+			//reeltm_core::misc::show_test_static("OF SIZE", data_length, "BYTES");
+
+			packet_data.pos = new_offset;
 			packet_data.data_tag = tag;
 			packet_data.data_type = type;
 
 			// add a table record pointing to it's offset location in the storage location
-			long recno = co_table->add_record(tag, &packet_data, sizeof(packet_data), type);
+			long recno = co_table->add_record(tag, &packet_data, sizeof(packet_data), FD_ACTIVE_MIME_TYPE);
 
 			// now commit it
 			co_table->commit_record(recno);
@@ -486,23 +581,139 @@ namespace reeltm_level1 {
 			// now unlock the packet
 			unlock_meta_table();
 		}
-		else if (total_size_required > free_space && ms_elapsed < ms_interval)
+		else if (ms_elapsed < ms_interval && tag_exists)
 		{
-			reeltm_core::misc::show_test_static("FULL...DISCARDING DATA");
+			//reeltm_core::misc::show_test_static("DISCARDING DATA", tag, "TAG");
 
-			//
-			// we are still within the same frame window but we have filled up the buffer with too much data
-			// so in this case we throw it away
-			//
+			// 1. 20ms has NOT yet elapsed
+			// 2. The tag DOES already exist
+			// 3. So...
+			// 4.   Unlock the table and exit
 
 			// now unlock the packet
 			unlock_meta_table();
 
+			return;
 
+		}
+		else if (total_size_required > free_space && ms_elapsed < ms_interval && !tag_exists)
+		{
+
+			//reeltm_core::misc::show_test_static("ADDING DATA IN MULTIPLE PACKETS", ms_elapsed, "ms");
+
+			// 1. There is NOT enough space
+			// 2. 20ms has NOT yet elapsed
+			// 3. The tag does NOT already exist
+			// 4. So...
+			// 5.   Make the packet inactive
+			// 6.   Make a new active packet with the timestamp of the old packet
+			// 7.   Copy the table data from the old packet to the new packet maerking the old records somehow
+			// 5.   Send the old packet
+			// 6.   Add the data
+
+			// get a list of all of the existing tags
+			//std::vector<long> existing_tags;
+			std::map<long,long> existing_tags_map;
+
+			// loop through the table
+			long current_records = co_table->get_max_records() - co_table->get_free_records();
+			long hwm = co_table->get_high_water_mark();
+			for (int i = 1;i <= current_records; i++)
+			{
+				long tag = co_table->get_record_number(i);
+
+				existing_tags_map[tag] = 0;
+
+				//existing_tags.push_back(tag);
+			}
+
+			// now send the packet
+			update_active_packet_to_inactive(packet_name);
+
+			add_index_to_packet(packet_name);
+			send_packet(packet_name, host, port);
+
+			// get a new packet name
+			std::string new_packet_name = get_active_packet(false, ms);
+
+			// now attach to the active packet
+			attach_active_packet(new_packet_name);
+
+			// create a dummy table record
+			t_packet_data packet_data;
+
+			packet_data.pos = 0;
+			packet_data.data_tag = 0;
+			packet_data.data_type = 0;
+
+			// now add the existing records
+			std::map<long, long>::iterator it;
+			for ( it = existing_tags_map.begin(); it != existing_tags_map.end(); it++ )
+			{
+				/*
+				std::cout << it->first  // string (key)
+				          << ':'
+				          << it->second   // string's value
+				          << std::endl ;
+				*/
+				long tag = it->first;
+
+				long recno = co_table->add_record(tag, &packet_data, sizeof(packet_data), FD_INACTIVE_MIME_TYPE);
+
+				// now commit it
+				co_table->commit_record(recno);
+			}
+
+			//reeltm_core::misc::show_test_static("EXISTING TAGS", existing_tags_map.size(), "count");
+
+			// now unlock the packet
+			unlock_meta_table();
+
+			// **** REENTRANT ***
+			// after we have sent this packet off now call this again to insert the data we didn't do because we
+			// sent the packet instead
+			if (depth <= 10) {
+				depth++;
+				add_data(data, data_length, type, tag, host, port, depth, frame_rate);
+			}
+
+			//reeltm_core::misc::show_test_static("FULL...DISCARDING DATA");
+
+		}
+		else if (ms_elapsed > ms_interval && tag_exists)
+		{
+			//reeltm_core::misc::show_test_static("SENDING PACKET, TAG EXISTS", ms_elapsed, "ms");
+
+			// 1. 20ms HAS elapsed
+			// 2. The tag DOES already exist
+			// 3. So...
+			// 4.   Send the packet
+
+
+			//
+			// we are outside of our 20 or 48 fps buffer, so send the packet of information
+			//
+
+			// so the packet is still locked at this point
+			// so we can straight away wipe the packet name and unlock it for someone else
+			update_active_packet_to_inactive(packet_name);
+			unlock_meta_table();
+
+			// now that the system is free for others we need to send this packet
+			// so first add the index on the end
+			add_index_to_packet(packet_name);
+			send_packet(packet_name, host, port);
 		}
 		else
 		{
-			reeltm_core::misc::show_test_static("SENDING FRAME", ms_elapsed, "ms");
+
+			// 1. 20ms HAS elapsed
+			// 2. The tag DOES NOT already exist
+			// 3. So...
+			// 4.   Send the packet
+			// 5.   Add the data (by being reentrant to this function)
+
+			//reeltm_core::misc::show_test_static("SENDING PACKET", ms_elapsed, "ms");
 			//
 			// we are outside of our 20 or 48 fps buffer, so send the packet of information
 			//
@@ -532,7 +743,7 @@ namespace reeltm_level1 {
 	void packet::flush_data(std::string host, std::string port)
 	{
 		// get the packet name and lock it
-		std::string packet_name = get_active_packet(true);
+		std::string packet_name = get_active_packet(true, 0);
 
 		//std::cout << "Using active packet " << packet_name << std::endl;
 

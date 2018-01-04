@@ -25,6 +25,7 @@
 #include <sys/stat.h>
 #include <math.h>
 #include <vector>
+#include <map>
 #include <limits>
 
 #include <thread>
