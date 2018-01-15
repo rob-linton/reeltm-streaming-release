@@ -319,15 +319,15 @@ namespace reeltm_level1 {
 			//co_misc->show_test("  OFFSET", p_packet_data->pos, "offset");
 
 
-			uint16_t tag = p_packet_data->data_tag;
-			uint8_t type = p_packet_data->data_type;
+			uint32_t tag = p_packet_data->data_tag;
+			uint16_t type = p_packet_data->data_type;
 
-			uint16_t tag_net = tag;
+			uint32_t tag_net = tag;
 			if (reeltm_core::misc::requires_endian_conversion()) {
 				tag_net = boost::endian::endian_reverse(tag);
 			}
 
-			uint8_t type_net = type;
+			uint16_t type_net = type;
 			if (reeltm_core::misc::requires_endian_conversion()) {
 				type_net = boost::endian::endian_reverse(type);
 			}
