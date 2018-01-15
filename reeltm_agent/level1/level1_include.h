@@ -25,16 +25,13 @@ namespace reeltm_level1 {
 	#define FD_ACTIVE_MIME_TYPE		    1
 	#define FD_INACTIVE_MIME_TYPE		0
 
-	struct t_packet_data {
-		uint16_t pos;
-		uint16_t data_tag;
-		uint8_t data_type;
-	};
 
+	//
+	// make sure we memory align at 4 bytes
 	struct t_index {
 		uint16_t pos;
-		uint16_t data_tag;
-		uint8_t data_type;
+		uint32_t data_tag;
+		uint16_t data_type;
 	};
 
 	struct t_packet_index_pointer {

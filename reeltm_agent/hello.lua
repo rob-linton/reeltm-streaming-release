@@ -29,6 +29,7 @@ local value = reeltm_test_machine()
 
 --io.write(string.format("start_test() returned: %s\n", tostring(tick)))
 ------------------------------------------------------------------------------------------------------------------------
+--[[
 -- send a 64 value
 local tick = reeltm_start_test("STARTING INT64 TEST")
 for i=1, 1000000 do
@@ -46,32 +47,40 @@ reeltm_flush("127.0.0.1", "20000")
 reeltm_cleanup()
 
 do return end
+]]
+-----------------------------------------------------------------------------------------------------------------------
+-- send a 64 value
+local tick = reeltm_start_test("STARTING INT64 TEST")
+for i=1, 10000 do
+    local value = reeltm_send_numeric_64(12, i, "127.0.0.1", "20000", 48)
+end
+local value = reeltm_show_test("FINISHED IN", tick, "ms")
 ------------------------------------------------------------------------------------------------------------------------
 -- send a 32 value
 local tick = reeltm_start_test("STARTING INT32 TEST")
 for i=1, 10000 do
-    local value = reeltm_send_numeric_32(12, 1, "127.0.0.1", "20000", 48)
+    local value = reeltm_send_numeric_32(12, i, "127.0.0.1", "20000", 48)
 end
 local value = reeltm_show_test("FINISHED IN", tick, "ms")
 ------------------------------------------------------------------------------------------------------------------------
 -- send a 16 value
 local tick = reeltm_start_test("STARTING INT16 TEST")
 for i=1, 10000 do
-    local value = reeltm_send_numeric_16(12, 1, "127.0.0.1", "20000", 48)
+    local value = reeltm_send_numeric_16(12, i, "127.0.0.1", "20000", 48)
 end
 local value = reeltm_show_test("FINISHED IN", tick, "ms")
 ------------------------------------------------------------------------------------------------------------------------
 -- send a 8 value
 local tick = reeltm_start_test("STARTING INT8 TEST")
 for i=1, 10000 do
-    local value = reeltm_send_numeric_8(12, 1, "127.0.0.1", "20000", 48)
+    local value = reeltm_send_numeric_8(12, i, "127.0.0.1", "20000", 48)
 end
 local value = reeltm_show_test("FINISHED IN", tick, "ms")
 -----------------------------------------------------------------------------------------------------------------------
 -- send a string
 local tick = reeltm_start_test("STARTING STRING TEST")
 for i=1, 10000 do
-    local value = reeltm_send_string("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBAAAAAA", 1, "127.0.0.1", "20000", 48)
+    local value = reeltm_send_string("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBAAAAAA", i, "127.0.0.1", "20000", 48)
 end
 local value = reeltm_show_test("FINISHED IN", tick, "ms")
 ------------------------------------------------------------------------------------------------------------------------

@@ -307,7 +307,7 @@ namespace reeltm_level1 {
 				continue;
 			}
 
-			t_packet_data *p_packet_data = (t_packet_data *) p_rec->name;
+			t_index *p_packet_data = (t_index *) p_rec->name;
 
 			uint16_t pos = p_packet_data->pos;
 			uint16_t pos_net = pos;
@@ -403,7 +403,7 @@ namespace reeltm_level1 {
 		// clear the table
 		void *p_start = co_table->get_table_start();
 
-		int record_size = co_table->get_record_size(sizeof(t_packet_data), true);
+		int record_size = co_table->get_record_size(sizeof(t_index), true);
 		co_table->create_table(p_start, record_size, TABLE_SIZE, TABLE_SIZE);
 
 
@@ -429,7 +429,7 @@ namespace reeltm_level1 {
 
 			// try to create the table
 			//std::cout << "sizeof(t_packet_data) -> " << sizeof(t_packet_data) << std::endl;
-			co_table->create_table(packet_name_table.c_str(), TABLE_SIZE, sizeof(t_packet_data), reeltm_simple::STANDARD, true, TABLE_SIZE);
+			co_table->create_table(packet_name_table.c_str(), TABLE_SIZE, sizeof(t_index), reeltm_simple::STANDARD, true, TABLE_SIZE);
 
 			// attach the storage (will create it if it doesn't already exist)
 			co_storage->attach_storage((char *)packet_name_storage.c_str(), storage_size);
@@ -560,7 +560,7 @@ namespace reeltm_level1 {
 			memcpy(p_storage, data, data_length);
 
 			// create a table record
-			t_packet_data packet_data;
+			t_index packet_data;
 
 			// modify the offset as we wont be sending the storage header
 			long new_offset = offset - sizeof(reeltm_simple::storage::t_storage_header);
@@ -640,7 +640,7 @@ namespace reeltm_level1 {
 			attach_active_packet(new_packet_name);
 
 			// create a dummy table record
-			t_packet_data packet_data;
+			t_index packet_data;
 
 			packet_data.pos = 0;
 			packet_data.data_tag = 0;

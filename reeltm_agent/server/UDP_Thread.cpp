@@ -18,7 +18,7 @@ namespace reeltm_core {
         pthread_setschedprio(_thread, SCHED_FIFO); // setting priority
 
         // log file initialization
-        if ( UDP_FILE_LOG_FLAG == 1)	ofp = fopen("sensordata.txt", "w");
+        //if ( UDP_FILE_LOG_FLAG == 1)	ofp = fopen("sensordata.txt", "w");
 
         // udp initialization
         sockfd=socket(AF_INET,SOCK_DGRAM,0);
@@ -83,11 +83,13 @@ namespace reeltm_core {
                 stream >> sensor_data[i];
             }
 */
+            /*
             if ( UDP_FILE_LOG_FLAG == 1) {
                 gettimeofday(&tvalNow, NULL);
                 double time_elapsed = getTimeElapsed(tvalNow, tvalInit);
                 fprintf(ofp, "%lf\t%s\n", time_elapsed,mesg);
             }
+             */
         }
 
     };
