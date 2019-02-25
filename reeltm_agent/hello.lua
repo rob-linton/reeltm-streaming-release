@@ -52,6 +52,8 @@ do return end
 -- send a 64 value
 local tick = reeltm_start_test("STARTING INT64 TEST")
 for i=1, 1000 do
+    -- data, tag, host, port, frame_rate
+    -- only one piece of data per tag per frame
     local value = reeltm_send_numeric_64(12, i, "127.0.0.1", "20000", 48)
 end
 local value = reeltm_show_test("FINISHED IN", tick, "ms")

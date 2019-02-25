@@ -27,13 +27,22 @@ namespace reeltm_level1 {
 
 
 	//
-	// make sure we memory align at 4 bytes
+	// memory aligned
 	struct t_index {
 		uint16_t pos;
-		uint32_t data_tag;
-		uint16_t data_type;
+		uint16_t data_tag;
+		uint8_t data_type;
 	};
 
+	#pragma pack(1)
+	// make sure these are packed as it is the wire transfer
+	struct t_index_packed {
+		uint16_t pos;
+		uint16_t data_tag;
+		uint8_t data_type;
+	};
+
+	#pragma pack(1)
 	struct t_packet_index_pointer {
 		uint16_t offset;
 		uint16_t count;

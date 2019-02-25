@@ -291,12 +291,14 @@ namespace reeltm_level1 {
 		}
 
 		// create an array of this size
-		t_index index[valid_rec_count];
+		t_index_packed index[valid_rec_count];
 
 		// now loop through the table and populate the index
 		for (int i = 0; i < valid_rec_count;i++)
 		{
-			t_index index_entry;
+			//t_index index_entry;
+			t_index_packed packed_index_entry;
+
 
 			reeltm_simple::list::t_list *p_rec = (reeltm_simple::list::t_list *)co_table->findrec(i+1);
 
@@ -315,29 +317,29 @@ namespace reeltm_level1 {
 				pos_net = boost::endian::endian_reverse(pos);
 			}
 
-			index_entry.pos = pos_net;
+			packed_index_entry.pos = pos_net;
 			//co_misc->show_test("  OFFSET", p_packet_data->pos, "offset");
 
 
-			uint32_t tag = p_packet_data->data_tag;
-			uint16_t type = p_packet_data->data_type;
+			uint16_t tag = p_packet_data->data_tag;
+			uint8_t type = p_packet_data->data_type;
 
-			uint32_t tag_net = tag;
+			uint16_t tag_net = tag;
 			if (reeltm_core::misc::requires_endian_conversion()) {
 				tag_net = boost::endian::endian_reverse(tag);
 			}
 
-			uint16_t type_net = type;
+			uint8_t type_net = type;
 			if (reeltm_core::misc::requires_endian_conversion()) {
 				type_net = boost::endian::endian_reverse(type);
 			}
 
 
-			index_entry.data_tag = tag_net;
-			index_entry.data_type = type_net;
+			packed_index_entry.data_tag = tag_net;
+			packed_index_entry.data_type = type_net;
 
 			// now add it to the index
-			index[i] = index_entry;
+			index[i] = packed_index_entry;
 		}
 
 		long tt = 1;
