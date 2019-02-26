@@ -78,22 +78,19 @@ void execute(const char* filename)
 // ---------------------------------------------------------------------------------------------------------------------
 int main(int argc, char** argv)
 {
-    if ( argc <= 3 ) {
+    if ( argc < 1 ) {
         //std::cout << "||--||\n";
         std::cout << "\nreeltm agent v1.0\n";
         std::cout << "(The fastest agent in the west ;-)\n\n";
         std::cout << "Loads and executes Lua programs and sends the output to a reeltm server\n";
         std::cout << "Usage:\n";
-        std::cout << "  reeltm lua target_ip target_port [shared]\n";
+        std::cout << "  reeltm lua\n";
         std::cout << "\n";
         std::cout << "  where:\n";
         std::cout << "         lua          = location of the lua program\n";
-        std::cout << "         target_ip    = target host of the reeltm server\n";
-        std::cout << "         target_port  = target port of the reeltm server\n";
-        std::cout << "         shared       = shared memory location to cache data (optional, defaults to reeltm)\n";
         std::cout << "\n";
         std::cout << "  example:\n";
-        std::cout << "         reeltm hello.lua 10.0.0.1 20000\n\n";
+        std::cout << "         reeltm hello.lua\n\n";
 
 
         return 1;
