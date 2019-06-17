@@ -30,7 +30,7 @@ namespace reeltm_level1 {
 	// memory aligned
 	struct t_index {
 		uint16_t pos;
-		uint16_t data_tag;
+		uint32_t data_tag;
 		uint8_t data_type;
 	};
 
@@ -38,7 +38,7 @@ namespace reeltm_level1 {
 	// make sure these are packed as it is the wire transfer
 	struct t_index_packed {
 		uint16_t pos;
-		uint16_t data_tag;
+		uint32_t data_tag;
 		uint8_t data_type;
 	};
 
