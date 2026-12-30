@@ -63,6 +63,29 @@ void frame_boundary() {
     reject([] { frame_writer invalid(0, [](const bytes &) {}); });
 }
 
+void retry_failed_flush() {
+    std::vector<bytes> attempts;
+    frame_writer writer(20, [&](const bytes &p) {
+        attempts.push_back(p);
+        if (attempts.size() == 1) throw std::runtime_error("sink unavailable");
+    });
+    writer.add(0, {7, -4});
+    try {
+        writer.flush();
+        throw std::logic_error("failed sink did not report an error");
+    } catch (const std::runtime_error &) {
+        // The caller decides whether to retry. The writer keeps this frame.
+    }
+    require(!writer.add(1, {7, 123}), "failed flush lost duplicate state");
+    writer.flush();
+    require(attempts.size() == 2 && attempts[0] == attempts[1],
+            "retry changed the datagram");
+    require(decode(attempts[1]) == std::vector<reading>{{7, -4}}, "retry lost a reading");
+    require(writer.add(2, {7, 9}), "successful retry did not close the frame");
+    writer.flush();
+    require(decode(attempts[2]) == std::vector<reading>{{7, 9}}, "next frame corrupted");
+}
+
 void split_preserves_tags() {
     static_assert(max_records == 133, "check packet budget");
     std::vector<bytes> sent;
@@ -92,7 +115,8 @@ int main() {
         golden_packet();
         frame_boundary();
         split_preserves_tags();
-        std::cout << "PASS  wire bytes, invalid packets, frame boundaries, splitting and duplicates\n";
+        retry_failed_flush();
+        std::cout << "PASS  wire bytes, invalid packets, frame boundaries, splitting, duplicates and failed flush recovery\n";
     } catch (const std::exception &e) {
         std::cerr << e.what() << '\n';
         return 1;

@@ -20,6 +20,8 @@ ctest --test-dir build --output-on-failure
 ./build/reeltm-demo
 ```
 
+On Apple silicon, an Intel build of CMake can select the translated x86_64 toolchain. To build natively, add `-DCMAKE_OSX_ARCHITECTURES=arm64` to the configure command in a fresh build directory.
+
 The program binds two UDP sockets to kernel-assigned ports on `127.0.0.1`.
 It sends, receives, decodes and checks each datagram. A mismatch or a
 receive timeout produces a nonzero exit status.
@@ -40,6 +42,11 @@ PASS  4 inputs, 1 duplicate suppressed, 3 values verified on UDP loopback
 The caller supplies monotonic timestamps so the boundary case is reproducible.
 The last datagram leaves on an explicit flush. An idle producer must arrange its
 own flush, since no timer runs in the background.
+
+If a sink throws, the writer retains the buffered readings and their tags.
+An explicit retry of the flush sends the same bytes. A sink that completes
+delivery before reporting an error can therefore deliver a duplicate.
+The [retry test](tests/frame.cpp) checks both the failed flush and the next frame.
 
 ## Why the packet boundary matters
 
@@ -111,3 +118,5 @@ have not been validated. The example uses synthetic values exclusively.
 ## Maintainer and licence
 
 Rob Linton maintains the agent and this standalone demonstration. The [MIT licence](LICENSE) covers the first-party C++ software. Lua, the operating system interfaces and any other external dependencies keep their own terms.
+
+See the [security policy](SECURITY.md) for safe use and private reporting.

@@ -82,7 +82,13 @@ private:
         std::memcpy(data_.data(), &header, sizeof(header));
         const auto *start = reinterpret_cast<const uint8_t *>(index_.data());
         data_.insert(data_.end(), start, start + index_.size() * sizeof(t_index_packed));
-        send_(data_);
+        try {
+            send_(data_);
+        } catch (...) {
+            // Keep the frame for an explicit retry, without its temporary index.
+            data_.resize(ntohs(header.offset));
+            throw;
+        }
         data_.resize(header_bytes);
         index_.clear();
     }
