@@ -107,3 +107,7 @@ The supported target is the single-writer int32 example. The original
 multi-process Lua agent and server are historical references. Their full
 runtime, shared-memory concurrency and compatibility with older datagrams
 have not been validated. The example uses synthetic values exclusively.
+
+## Maintainer and licence
+
+Rob Linton maintains the agent and this standalone demonstration. The [MIT licence](LICENSE) covers the first-party C++ software. Lua, the operating system interfaces and any other external dependencies keep their own terms.
