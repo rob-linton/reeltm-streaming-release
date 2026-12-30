@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.20)
+project(reeltm_streaming LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(NOT UNIX)
+    message(FATAL_ERROR "The demo currently uses POSIX UDP sockets.")
+endif()
+
+add_executable(reeltm-demo demo/loopback.cpp)
+target_include_directories(reeltm-demo PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_options(reeltm-demo PRIVATE -Wall -Wextra -Wpedantic)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(frame-tests tests/frame.cpp)
+    target_include_directories(frame-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_options(frame-tests PRIVATE -Wall -Wextra -Wpedantic)
+    add_test(NAME frames COMMAND frame-tests)
+    add_test(NAME udp-loopback COMMAND reeltm-demo)
+    set_tests_properties(frames udp-loopback PROPERTIES TIMEOUT 10)
+endif()

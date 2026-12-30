@@ -33,14 +33,6 @@
 
 #include <boost/endian/conversion.hpp>
 
-#ifdef __cplusplus
-# include <lua5.3/lua.hpp>
-#else
-# include <lua5.3/lua.h>
-# include <lua5.3/lualib.h>
-# include <lua5.3/lauxlib.h>
-#endif
-
 #define FD_VER "01.00"
 
 // lock spin times

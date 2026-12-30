@@ -1,0 +1,31 @@
+name: C++ loopback
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        include:
+          - compiler: g++
+            flags: -Werror
+          - compiler: clang++
+            flags: -Werror -fsanitize=address,undefined -fno-sanitize-recover=all
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Configure
+        env:
+          CXX: ${{ matrix.compiler }}
+          CXXFLAGS: ${{ matrix.flags }}
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure

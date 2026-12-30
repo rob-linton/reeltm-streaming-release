@@ -12,7 +12,6 @@
     #include "malloc.h"
     #include "misc.h"
     #include "shared_memory.h"
-    #include "timer.h"
 
 
     namespace reeltm_core {

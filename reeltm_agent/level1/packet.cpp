@@ -255,128 +255,25 @@ namespace reeltm_level1 {
 	// ----------------------------------------------------------------------------------------------------
 	void packet::add_index_to_packet(std::string packet_name)
 	{
-		//reeltm_core::misc::show_test_static("ADDING INDEX TO", 0, packet_name.c_str());
+        attach_active_packet(packet_name);
 
-		attach_active_packet(packet_name);
+        // Ignore inactive entries carried over from earlier datagrams in this frame.
+        const long count = co_table->get_max_records() - co_table->get_free_records();
+        std::vector<t_index_packed> index;
+        for (long i = 1; i <= count; ++i) {
+            auto *record = (reeltm_simple::list::t_list *)co_table->findrec(i);
+            if (record->mime_type != FD_ACTIVE_MIME_TYPE) continue;
+            t_index entry;
+            memcpy(&entry, record->name, sizeof(entry));
+            index.push_back(encode_index(entry));
+        }
 
-		// now construct the index to add to the bottom of the packet
-		// this is an array of 2 bytes
-		// the first byte is the offset of the piece of data
-		// the second byte contains the tag and the data type
-
-		// get the number of records in the table
-		uint16_t rec_count = co_table->get_max_records() - co_table->get_free_records();
-
-
-		// get the number of valid records in the list up front
-		uint16_t valid_rec_count = 0;
-		for (int i = 0; i < rec_count;i++) {
-			reeltm_simple::list::t_list *p_rec = (reeltm_simple::list::t_list *)co_table->findrec(i+1);
-
-			unsigned short int mime_type = p_rec->mime_type;
-			if (mime_type != FD_ACTIVE_MIME_TYPE)
-			{
-				// ignore this record type
-				continue;
-			}
-			else
-			{
-				valid_rec_count++;
-			}
-		}
-
-		uint16_t valid_rec_count_net = valid_rec_count;
-		if (reeltm_core::misc::requires_endian_conversion()) {
-			valid_rec_count_net = boost::endian::endian_reverse(valid_rec_count);
-		}
-
-		// create an array of this size
-		t_index_packed index[valid_rec_count];
-
-		// now loop through the table and populate the index
-		for (int i = 0; i < valid_rec_count;i++)
-		{
-			//t_index index_entry;
-			t_index_packed packed_index_entry;
-
-
-			reeltm_simple::list::t_list *p_rec = (reeltm_simple::list::t_list *)co_table->findrec(i+1);
-
-			unsigned short int mime_type = p_rec->mime_type;
-			if (mime_type != FD_ACTIVE_MIME_TYPE)
-			{
-				// ignore this record type
-				continue;
-			}
-
-			t_index *p_packet_data = (t_index *) p_rec->name;
-
-			uint16_t pos = p_packet_data->pos;
-			uint16_t pos_net = pos;
-			if (reeltm_core::misc::requires_endian_conversion()) {
-				pos_net = boost::endian::endian_reverse(pos);
-			}
-
-			packed_index_entry.pos = pos_net;
-			//co_misc->show_test("  OFFSET", p_packet_data->pos, "offset");
-
-
-			uint16_t tag = p_packet_data->data_tag;
-			uint8_t type = p_packet_data->data_type;
-
-			uint16_t tag_net = tag;
-			if (reeltm_core::misc::requires_endian_conversion()) {
-				tag_net = boost::endian::endian_reverse(tag);
-			}
-
-			uint8_t type_net = type;
-			if (reeltm_core::misc::requires_endian_conversion()) {
-				type_net = boost::endian::endian_reverse(type);
-			}
-
-
-			packed_index_entry.data_tag = tag_net;
-			packed_index_entry.data_type = type_net;
-
-			// now add it to the index
-			index[i] = packed_index_entry;
-		}
-
-		long tt = 1;
-
-		// so now we should have a index to add to the end of the packet
-		long offset = co_storage->get_storage_section(sizeof(index));
-
-		// remove the storage header as we won't be sending that
-		long adjusted_offset = offset - sizeof(reeltm_simple::storage::t_storage_header);
-
-		//reeltm_core::misc::show_test_static("ADDING INDEX OFFSET", adjusted_offset, "OFFSET");
-		//reeltm_core::misc::show_test_static("INDEX SIZE", sizeof(index), "bytes");
-
-		int16_t uint16_offset = adjusted_offset;
-
-		uint16_t offset_net = uint16_offset;
-		if (reeltm_core::misc::requires_endian_conversion()) {
-			offset_net = boost::endian::endian_reverse(uint16_offset);
-		}
-
-		void *p_rec = co_storage->findrec(offset);
-
-		// now copy in the index
-		memcpy(p_rec, &index, sizeof(index));
-
-		// and update the offset at the start
-		void *p_start_index = co_storage->get_storage_start();
-
-		t_packet_index_pointer packet_index_pointer;
-
-		packet_index_pointer.offset = offset_net;
-		packet_index_pointer.count = valid_rec_count_net;
-
-		//co_misc->show_test("  OFFSET", offset, "offset");
-		co_misc->show_test("SENDING PACKET", rec_count, "records");
-
-		memcpy(p_start_index, &packet_index_pointer, sizeof(packet_index_pointer));
+        const long size = index.size() * sizeof(t_index_packed);
+        const long offset = co_storage->get_storage_section(size);
+        if (size > 0) memcpy(co_storage->findrec(offset), index.data(), size);
+        const auto header = encode_header(
+            offset - sizeof(reeltm_simple::storage::t_storage_header), index.size());
+        memcpy(co_storage->get_storage_start(), &header, sizeof(header));
 
 	};
 	// ----------------------------------------------------------------------------------------------------
@@ -388,7 +285,7 @@ namespace reeltm_level1 {
 
 		reeltm_core::comms *comms = new reeltm_core::comms(host.c_str(), i_port);
 
-		void *p_rec = co_storage->findrec(0);
+		void *p_rec = co_storage->get_storage_start();
 		long size = co_storage->get_used_space();
 
 		comms->send(p_rec, size);
@@ -401,6 +298,7 @@ namespace reeltm_level1 {
 
 		// now that we have sent it, clear the memory structures
 		co_storage->clear();
+		co_storage->get_storage_section(sizeof(t_packet_index_pointer));
 
 		// clear the table
 		void *p_start = co_table->get_table_start();
@@ -496,8 +394,8 @@ namespace reeltm_level1 {
 		}
 
 
-		// get the index size (num records x 2bytes)
-		long index_size_required = (valid_rec_count + 1) * sizeof(t_index);
+		// reserve wire space for all entries, including this record
+		long index_size_required = (valid_rec_count + 1) * sizeof(t_index_packed);
 
 		long total_size_required = data_length + index_size_required;
 
@@ -511,38 +409,11 @@ namespace reeltm_level1 {
 
 		co_table->findrec(tag, recnos);
 
-		bool tag_exists = false;
-		if (recnos.size() != 0 )
-		{
-			tag_exists = true;
-			//reeltm_core::misc::show_test_static("EXISTS...DISCARDING DATA");
+        const bool tag_exists = !recnos.empty();
+        const auto action = classify_record(ms_elapsed, ms_interval, tag_exists,
+                                            total_size_required <= free_space);
 
-			//
-			// this packet already
-			// now unlock the packet
-			//unlock_meta_table();
-
-			//return;
-		}
-
-		//
-		// check the conditions to send the packet
-		//
-
-		/*
-		reeltm_core::misc::show_test_static("");
-		reeltm_core::misc::show_test_static("TOTAL SIZE REQUIRE", total_size_required, "bytes");
-		reeltm_core::misc::show_test_static("FREE SPACE", free_space, "bytes");
-		reeltm_core::misc::show_test_static("TIME ELAPSED", ms_elapsed, "ms");
-		reeltm_core::misc::show_test_static("INTERVAL", ms_interval, "ms");
-		if (tag_exists)
-			reeltm_core::misc::show_test_static("TAG EXISTS", 0, "TRUE");
-		else
-			reeltm_core::misc::show_test_static("TAG EXISTS", 0, "FALSE");
-		reeltm_core::misc::show_test_static("");
-		*/
-
-		if (total_size_required <= free_space && ms_elapsed < ms_interval && !tag_exists)
+        if (action == admission::append)
 		{
 			//reeltm_core::misc::show_test_static("ADDING DATA", tag, "TAG");
 
@@ -583,7 +454,7 @@ namespace reeltm_level1 {
 			// now unlock the packet
 			unlock_meta_table();
 		}
-		else if (ms_elapsed < ms_interval && tag_exists)
+		else if (action == admission::duplicate)
 		{
 			//reeltm_core::misc::show_test_static("DISCARDING DATA", tag, "TAG");
 
@@ -598,7 +469,7 @@ namespace reeltm_level1 {
 			return;
 
 		}
-		else if (total_size_required > free_space && ms_elapsed < ms_interval && !tag_exists)
+		else if (action == admission::split_packet)
 		{
 
 			//reeltm_core::misc::show_test_static("ADDING DATA IN MULTIPLE PACKETS", ms_elapsed, "ms");
